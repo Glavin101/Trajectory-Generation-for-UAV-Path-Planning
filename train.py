@@ -1,6 +1,12 @@
 """Train the discrete diffusion waypoint generator (MDM-style).
 
-Usage: python train.py [--epochs N] [--batch-size B] [--save runs/model.pt]
+Generates training data from random grid worlds solved by A*/RRT*, tokenizes
+the resulting paths, and trains a bidirectional transformer denoiser to
+recover masked waypoints conditioned on the obstacle map and endpoints.
+
+Usage:
+    python train.py [--epochs N] [--batch-size B] [--save runs/model.pt]
+    python train.py --help   # show all options with descriptions
 """
 from __future__ import annotations
 
@@ -11,6 +17,7 @@ import time
 import torch
 from torch.utils.data import DataLoader
 
+from config import TrainConfig
 from uav_path_planning.data import Config as DataConfig
 from uav_path_planning.data import PathDataset
 from uav_path_planning.diffusion import WaypointMDM
@@ -19,20 +26,37 @@ from uav_path_planning.tokenizer import Tokenizer
 
 
 def parse_args():
-    p = argparse.ArgumentParser()
-    p.add_argument("--epochs", type=int, default=30)
-    p.add_argument("--batch-size", type=int, default=64)
-    p.add_argument("--data-size", type=int, default=4000)
-    p.add_argument("--lr", type=float, default=3e-4)
-    p.add_argument("--height", type=int, default=20)
-    p.add_argument("--width", type=int, default=20)
-    p.add_argument("--max-len", type=int, default=16)
-    p.add_argument("--d-model", type=int, default=128)
-    p.add_argument("--n-layers", type=int, default=4)
-    p.add_argument("--n-heads", type=int, default=4)
-    p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--save", default="runs/model.pt")
-    p.add_argument("--log-every", type=int, default=50)
+    cfg = TrainConfig()
+    p = argparse.ArgumentParser(
+        description="Train the discrete diffusion waypoint generator (WaypointMDM).",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    p.add_argument("--epochs", type=int, default=cfg.epochs,
+                   help="Number of training epochs")
+    p.add_argument("--batch-size", type=int, default=cfg.batch_size,
+                   help="DataLoader batch size")
+    p.add_argument("--data-size", type=int, default=cfg.data_size,
+                   help="Number of procedural training examples to generate")
+    p.add_argument("--lr", type=float, default=cfg.lr,
+                   help="AdamW learning rate")
+    p.add_argument("--height", type=int, default=cfg.height,
+                   help="Grid height (rows)")
+    p.add_argument("--width", type=int, default=cfg.width,
+                   help="Grid width (columns)")
+    p.add_argument("--max-len", type=int, default=cfg.max_len,
+                   help="Max waypoint sequence length (start + interior + goal)")
+    p.add_argument("--d-model", type=int, default=cfg.d_model,
+                   help="Transformer hidden dimension")
+    p.add_argument("--n-layers", type=int, default=cfg.n_layers,
+                   help="Number of transformer encoder layers")
+    p.add_argument("--n-heads", type=int, default=cfg.n_heads,
+                   help="Number of attention heads")
+    p.add_argument("--seed", type=int, default=cfg.seed,
+                   help="Random seed for reproducibility")
+    p.add_argument("--save", type=str, default=cfg.save,
+                   help="Path to save the model checkpoint")
+    p.add_argument("--log-every", type=int, default=cfg.log_every,
+                   help="Print training metrics every N steps")
     return p.parse_args()
 
 

@@ -24,6 +24,19 @@ from uav_path_planning.diffusion import WaypointMDM
 from uav_path_planning.diffusion.loss import compute_loss
 from uav_path_planning.tokenizer import Tokenizer
 
+# small/fast config: small grid, small model, little data -> a few minutes on CPU
+_SMALL_DEFAULTS = {
+    "epochs": 40,
+    "batch_size": 32,
+    "data_size": 600,
+    "height": 10,
+    "width": 10,
+    "max_len": 8,
+    "d_model": 48,
+    "n_layers": 2,
+    "n_heads": 3,
+}
+
 
 def parse_args():
     cfg = TrainConfig()
@@ -31,6 +44,8 @@ def parse_args():
         description="Train the discrete diffusion waypoint generator (WaypointMDM).",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
+    p.add_argument("--small", action="store_true",
+                   help="fast CPU-friendly config: small grid, small model, less data")
     p.add_argument("--epochs", type=int, default=cfg.epochs,
                    help="Number of training epochs")
     p.add_argument("--batch-size", type=int, default=cfg.batch_size,
@@ -57,7 +72,17 @@ def parse_args():
                    help="Path to save the model checkpoint")
     p.add_argument("--log-every", type=int, default=cfg.log_every,
                    help="Print training metrics every N steps")
-    return p.parse_args()
+    args = p.parse_args()
+    if args.small:
+        # small/fast defaults so train+eval finishes in a few minutes on CPU;
+        # explicit CLI flags still win over these
+        for name in ("epochs", "batch_size", "data_size", "height", "width",
+                     "max_len", "d_model", "n_layers", "n_heads"):
+            if getattr(args, name) == getattr(cfg, name):
+                setattr(args, name, _SMALL_DEFAULTS[name])
+        if args.save == cfg.save:
+            args.save = "runs/small_model.pt"
+    return args
 
 
 def main():

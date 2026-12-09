@@ -1,5 +1,3 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
-
 # Diffusion-Based Trajectory Generation for UAV Path Planning
 
 Discrete-diffusion waypoint generation for 2D grid-world UAV path planning, benchmarked against classical planners (A* and RRT*). A bidirectional transformer learns to denoise a fully masked waypoint sequence into a collision-free trajectory conditioned on the obstacle map, start cell, and goal cell.

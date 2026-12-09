@@ -2,7 +2,10 @@
 
 Metrics per test world: success rate (collision-free path reaching the goal),
 path length, and runtime. Produces a side-by-side comparison plot.
-Usage: python eval.py --model runs/model.pt [--num-worlds N]
+
+Usage:
+    python eval.py --model runs/model.pt [--num-worlds N]
+    python eval.py --help   # show all options with descriptions
 """
 from __future__ import annotations
 
@@ -15,6 +18,7 @@ import time
 import numpy as np
 import torch
 
+from config import EvalConfig
 from uav_path_planning.data import Config as DataConfig
 from uav_path_planning.diffusion import WaypointMDM, sample_waypoints
 from uav_path_planning.environment import World, generate_world, line_of_sight, pick_start_goal
@@ -24,12 +28,21 @@ from uav_path_planning import visualize
 
 
 def parse_args():
-    p = argparse.ArgumentParser()
-    p.add_argument("--model", default="runs/model.pt")
-    p.add_argument("--num-worlds", type=int, default=20)
-    p.add_argument("--steps", type=int, default=32)
-    p.add_argument("--seed", type=int, default=7)
-    p.add_argument("--out", default="runs/eval")
+    cfg = EvalConfig()
+    p = argparse.ArgumentParser(
+        description="Evaluate the diffusion waypoint generator vs A* and RRT*.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    p.add_argument("--model", type=str, default=cfg.model,
+                   help="Path to the saved model checkpoint")
+    p.add_argument("--num-worlds", type=int, default=cfg.num_worlds,
+                   help="Number of random test worlds to evaluate on")
+    p.add_argument("--steps", type=int, default=cfg.steps,
+                   help="Number of diffusion sampling steps (more = slower, potentially better)")
+    p.add_argument("--seed", type=int, default=cfg.seed,
+                   help="Random seed for reproducibility")
+    p.add_argument("--out", type=str, default=cfg.out,
+                   help="Output directory for comparison figures and metrics.json")
     return p.parse_args()
 
 
@@ -68,6 +81,7 @@ def main():
     rng = random.Random(args.seed)
     dcfg = DataConfig(height=tok.height, width=tok.width, max_len=tok.max_len, seed=args.seed)
 
+    os.makedirs(args.out, exist_ok=True)
     stats = {"astar": [], "rrt": [], "diffusion": []}
     saved_figs = 0
 
@@ -113,7 +127,6 @@ def main():
             saved_figs += 1
 
     report = summarize(stats)
-    os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, "metrics.json"), "w") as f:
         json.dump(report, f, indent=2)
     print(json.dumps(report, indent=2))

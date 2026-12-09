@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 
@@ -24,6 +24,7 @@ class World:
     height: int
     width: int
     obstacles: np.ndarray  # bool [H, W], True where blocked
+    _free_cache: Optional[np.ndarray] = field(default=None, repr=False)
 
     def in_bounds(self, r: int, c: int) -> bool:
         return 0 <= r < self.height and 0 <= c < self.width
@@ -35,8 +36,10 @@ class World:
         return all(self.is_free(r, c) for r, c in cells)
 
     def cells(self) -> np.ndarray:
-        """Free cells as [N, 2] array of (row, col)."""
-        return np.argwhere(~self.obstacles)
+        """Free cells as [N, 2] array of (row, col), cached per world."""
+        if self._free_cache is None:
+            self._free_cache = np.argwhere(~self.obstacles)
+        return self._free_cache
 
     def random_free_cell(self, rng: random.Random) -> Cell:
         free = self.cells()

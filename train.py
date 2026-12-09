@@ -17,9 +17,24 @@ from uav_path_planning.diffusion import WaypointMDM
 from uav_path_planning.diffusion.loss import compute_loss
 from uav_path_planning.tokenizer import Tokenizer
 
+# small/fast config: small grid, small model, little data -> a few minutes on CPU
+_SMALL_DEFAULTS = {
+    "epochs": 40,
+    "batch_size": 32,
+    "data_size": 600,
+    "height": 10,
+    "width": 10,
+    "max_len": 8,
+    "d_model": 48,
+    "n_layers": 2,
+    "n_heads": 3,
+}
+
 
 def parse_args():
     p = argparse.ArgumentParser()
+    p.add_argument("--small", action="store_true",
+                   help="fast CPU-friendly config: small grid, small model, less data")
     p.add_argument("--epochs", type=int, default=30)
     p.add_argument("--batch-size", type=int, default=64)
     p.add_argument("--data-size", type=int, default=4000)
@@ -33,7 +48,18 @@ def parse_args():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--save", default="runs/model.pt")
     p.add_argument("--log-every", type=int, default=50)
-    return p.parse_args()
+    args = p.parse_args()
+    if args.small:
+        # small/fast defaults so train+eval finishes in a few minutes on CPU;
+        # explicit CLI flags still win over these
+        d = p.parse_args([])
+        for name in ("epochs", "batch_size", "data_size", "height", "width",
+                     "max_len", "d_model", "n_layers", "n_heads"):
+            if getattr(args, name) == getattr(d, name):
+                setattr(args, name, _SMALL_DEFAULTS[name])
+        if args.save == d.save:
+            args.save = "runs/small_model.pt"
+    return args
 
 
 def main():

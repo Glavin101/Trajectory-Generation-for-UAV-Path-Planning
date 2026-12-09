@@ -1,0 +1,20 @@
+{
+  "astar": {
+    "n": 5,
+    "success_rate": 1.0,
+    "mean_path_len": 14.48,
+    "mean_time_s": 7e-05
+  },
+  "rrt": {
+    "n": 5,
+    "success_rate": 1.0,
+    "mean_path_len": 14.81,
+    "mean_time_s": 0.00132
+  },
+  "diffusion": {
+    "n": 5,
+    "success_rate": 1.0,
+    "mean_path_len": 13.09,
+    "mean_time_s": 0.02663
+  }
+}

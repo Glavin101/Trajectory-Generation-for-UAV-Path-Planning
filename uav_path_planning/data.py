@@ -7,7 +7,7 @@ to imitate/regress these waypoint sequences conditioned on the map + endpoints.
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import List, Optional, Tuple
 
 import numpy as np
@@ -30,6 +30,7 @@ class Config:
     blob_radius: tuple = (2, 4)
     min_start_goal_dist: int = 12
     rrt_fraction: float = 0.4  # share of RRT* (diverse) examples
+    rrt_max_nodes: int = 3000
     seed: int = 0
 
 
@@ -38,7 +39,7 @@ def _solve(world: World, start: Cell, goal: Cell, cfg: Config, rng: random.Rando
     if use_rrt:
         path = rrt_star(
             world, start, goal,
-            max_nodes=3000, connect_radius=6, seed=rng.randrange(2**31),
+            max_nodes=cfg.rrt_max_nodes, connect_radius=6, seed=rng.randrange(2**31),
         )
     else:
         path = astar(world, start, goal)
@@ -75,6 +76,14 @@ class PathDataset(Dataset):
     def __init__(self, cfg: Config, count: int):
         self.cfg = cfg
         self.tok = Tokenizer(cfg.height, cfg.width, cfg.max_len)
+        # scale planner budget to the grid so small configs stay fast
+        if count <= 1000 and cfg.rrt_max_nodes == 3000:
+            cfg = replace(
+                cfg,
+                rrt_max_nodes=600,
+                num_blobs=max(2, cfg.num_blobs // 2),
+                min_start_goal_dist=min(cfg.min_start_goal_dist, (cfg.height + cfg.width) // 2),
+            )
         self.examples = build_examples(cfg, count)
 
     def __len__(self):

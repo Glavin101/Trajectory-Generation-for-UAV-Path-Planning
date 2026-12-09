@@ -67,6 +67,7 @@ def main():
     model, tok = load_model(args.model, device)
     rng = random.Random(args.seed)
     dcfg = DataConfig(height=tok.height, width=tok.width, max_len=tok.max_len, seed=args.seed)
+    os.makedirs(args.out, exist_ok=True)
 
     stats = {"astar": [], "rrt": [], "diffusion": []}
     saved_figs = 0

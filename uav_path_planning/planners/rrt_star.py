@@ -32,6 +32,8 @@ def rrt_star(
     """
     if not world.is_free(*start) or not world.is_free(*goal):
         return None
+    if start == goal:
+        return [start]
     rng = random.Random(seed)
     nodes: List[Cell] = [start]
     parent: dict[Cell, Cell] = {}
@@ -78,9 +80,10 @@ def rrt_star(
     if goal_node is None:
         nearest = _nearest(nodes, goal)
         if line_of_sight(world, nearest, goal):
-            nodes.append(goal)
-            parent[goal] = nearest
-            cost[goal] = cost[nearest] + _dist(nearest, goal)
+            if nearest != goal:
+                nodes.append(goal)
+                parent[goal] = nearest
+                cost[goal] = cost[nearest] + _dist(nearest, goal)
             goal_node = goal
         else:
             return None

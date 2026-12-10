@@ -44,8 +44,6 @@ eval.py                   # Evaluation: diffusion vs A* vs RRT*
 config.py                 # Central hyperparameter dataclass (TrainConfig, EvalConfig)
 requirements.txt          # Python dependencies
 run_demo.ps1              # One-shot demo: venv setup + fast train + eval
-assets/
-  icon.svg                # Project icon
 uav_path_planning/
   __init__.py
   environment.py          # World class, generate_world(), pick_start_goal()

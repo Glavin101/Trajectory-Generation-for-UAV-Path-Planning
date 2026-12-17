@@ -33,9 +33,7 @@ class TestRrtStarValidPath:
     def test_through_gap(self, walled_world):
         path = rrt_star(walled_world, (3, 0), (3, 4), max_nodes=200, seed=123)
         assert path is not None
-        # RRT* rewiring may change the reconstructed start node; verify
-        # the path connects start to goal and is collision-free
-        assert (3, 0) in path or walled_world.is_free_path(path)
+        assert path[0] == (3, 0)
         assert path[-1] == (3, 4)
         assert walled_world.is_free_path(path)
 

@@ -51,10 +51,8 @@ def sample_waypoints(
                 continue
             # rank only still-masked positions by confidence
             pos = torch.tensor(sorted(still_masked[b]), device=device)
-            if pos.numel() == 0:
-                continue
             c = conf[b, pos]
-            top = pos[torch.topk(c, k=min(n_unmask, pos.numel())).indices]
+            top = pos[torch.topk(c, k=n_unmask).indices]
             for p in top.tolist():
                 tokens[b, p] = logits[b, p].argmax().item()
                 still_masked[b].discard(p)

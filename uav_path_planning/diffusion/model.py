@@ -30,10 +30,8 @@ def _pos_emb(seq_len: int, d_model: int) -> torch.Tensor:
 class _ObstacleEncoder(nn.Module):
     """Small CNN compressing the binary map into a [H, W, d] feature map."""
 
-    def __init__(self, height: int, width: int, d_model: int):
+    def __init__(self, d_model: int):
         super().__init__()
-        self.height = height
-        self.width = width
         self.net = nn.Sequential(
             nn.Conv2d(1, 32, 3, padding=1), nn.ReLU(),
             nn.Conv2d(32, 64, 3, padding=1), nn.ReLU(),
@@ -57,7 +55,7 @@ class _ObstacleEncoder(nn.Module):
         ]  # [B, L, d]
         # masked/padded positions get a learned placeholder feature
         ph = self.mask_feature[None, None, :].expand(B, per_cell.shape[1], -1)
-        per_cell = torch.where(is_real.unsqueeze(-1).bool(), per_cell, ph)
+        per_cell = torch.where(is_real.unsqueeze(-1), per_cell, ph)
         # global context embedding
         global_feat = feats.mean(dim=(1, 2))  # [B, d]
         global_feat = torch.tanh(self.global_proj(global_feat))
@@ -80,15 +78,12 @@ class WaypointMDM(nn.Module):
         dropout: float = 0.1,
     ):
         super().__init__()
-        self.height = height
-        self.width = width
-        self.max_len = max_len
         self.mask_id = mask_id
         self.pad_id = pad_id
         self.d_model = d_model
 
         self.tok_emb = nn.Embedding(vocab_size, d_model)
-        self.obstacle_enc = _ObstacleEncoder(height, width, d_model)
+        self.obstacle_enc = _ObstacleEncoder(d_model)
         self.time_mlp = nn.Sequential(
             nn.Linear(d_model, d_model), nn.SiLU(), nn.Linear(d_model, d_model)
         )
@@ -129,9 +124,7 @@ class WaypointMDM(nn.Module):
         return self.head(x)
 
     def _time_embed(self, t: torch.Tensor) -> torch.Tensor:
-        B = t.shape[0]
         half = self.d_model // 2
-        emb = torch.zeros(B, half, device=t.device)
         freqs = torch.arange(half, device=t.device).float()
         freqs = 1.0 / (10000 ** (freqs / half))
         emb = t[:, None] * freqs[None]

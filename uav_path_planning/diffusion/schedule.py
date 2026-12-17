@@ -27,4 +27,4 @@ def elbo_weight(t: torch.Tensor, eps: float = 1e-3) -> torch.Tensor:
     denoising steps -- the same weighting used by masked diffusion language
     models (MDLM, Lou et al. 2024).
     """
-    return 1.0 / (1.0 - (1.0 - t) + eps)  # == 1/(t + eps)
+    return 1.0 / (t + eps)

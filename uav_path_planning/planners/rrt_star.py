@@ -38,7 +38,6 @@ def rrt_star(
     nodes: List[Cell] = [start]
     parent: dict[Cell, Cell] = {}
     cost: dict[Cell, float] = {start: 0.0}
-    goal_node: Optional[Cell] = None
     t0 = time.time()
 
     for _ in range(max_nodes):
@@ -74,21 +73,15 @@ def rrt_star(
             if cand < cost[nb]:
                 parent[nb] = new
                 cost[nb] = cand
-        # early exit: goal already connected to the tree -> reconstruct now
-        if goal_node is None and goal in parent:
-            goal_node = goal
+        if goal in parent:
             break
 
-    if goal_node is None:
+    if goal not in parent:
         nearest = _nearest(nodes, goal)
-        if line_of_sight(world, nearest, goal):
-            nodes.append(goal)
-            parent[goal] = nearest
-            cost[goal] = cost[nearest] + _dist(nearest, goal)
-            goal_node = goal
-        else:
+        if not line_of_sight(world, nearest, goal):
             return None
-    return _reconstruct(parent, goal_node)
+        parent[goal] = nearest
+    return _reconstruct(parent, goal)
 
 
 def _dist(a: Cell, b: Cell) -> float:
@@ -109,8 +102,6 @@ def _nearest(nodes: List[Cell], q: Cell) -> Cell:
 def _radius_neighbors(world: World, nodes: List[Cell], q: Cell, radius: int) -> List[Cell]:
     out = []
     for n in nodes:
-        if n == q:
-            continue
         if abs(n[0] - q[0]) > radius or abs(n[1] - q[1]) > radius:
             continue
         if _dist(n, q) <= radius and line_of_sight(world, n, q):
@@ -120,12 +111,8 @@ def _radius_neighbors(world: World, nodes: List[Cell], q: Cell, radius: int) -> 
 
 def _reconstruct(came_from: dict, node: Cell) -> Path:
     path = [node]
-    seen = {node}  # guard against rewiring cycles (a node could parent itself)
     while node in came_from:
         node = came_from[node]
-        if node in seen:
-            break
-        seen.add(node)
         path.append(node)
     path.reverse()
     return path

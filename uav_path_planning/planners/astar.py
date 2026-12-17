@@ -25,7 +25,8 @@ def astar(world: World, start: Cell, goal: Cell, timeout_s: float = 10.0) -> Opt
     while open_h:
         if time.time() - t0 > timeout_s:
             return None
-        _, current = _pop_heap(open_h)
+        idx = min(range(len(open_h)), key=lambda i: open_h[i][0])
+        _, current = open_h.pop(idx)
         if current in closed:
             continue
         closed.add(current)
@@ -38,7 +39,7 @@ def astar(world: World, start: Cell, goal: Cell, timeout_s: float = 10.0) -> Opt
             if tentative < g_score.get(nxt, INF):
                 came_from[nxt] = current
                 g_score[nxt] = tentative
-                _push_heap(open_h, tentative + _heur(nxt, goal), nxt)
+                open_h.append((tentative + _heur(nxt, goal), nxt))
     return None
 
 
@@ -55,15 +56,3 @@ def _reconstruct(came_from: dict, node: Cell) -> Path:
         path.append(node)
     path.reverse()
     return path
-
-
-def _push_heap(h: list, prio: float, item: Cell) -> None:
-    h.append((prio, item))
-
-
-def _pop_heap(h: list) -> Tuple[float, Cell]:
-    idx = 0
-    for i in range(1, len(h)):
-        if h[i][0] < h[idx][0]:
-            idx = i
-    return h.pop(idx)

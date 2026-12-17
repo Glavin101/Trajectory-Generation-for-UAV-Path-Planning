@@ -9,17 +9,14 @@ import argparse
 import json
 import os
 import random
-import time
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import torch
 
+from eval import load_model, run_planner, summarize_method
 from uav_path_planning.data import Config as DataConfig
-from uav_path_planning.diffusion import WaypointMDM, sample_waypoints
-from uav_path_planning.environment import World, generate_world, line_of_sight, pick_start_goal
-from uav_path_planning.planners import astar, rrt_star
-from uav_path_planning.tokenizer import Tokenizer
+from uav_path_planning.environment import generate_world, pick_start_goal
 from uav_path_planning import visualize
 
 Cell = Tuple[int, int]
@@ -35,71 +32,7 @@ def parse_args():
     return p.parse_args()
 
 
-def load_model(path: str, device):
-    ck = torch.load(path, map_location=device)
-    cfg = ck["cfg"]
-    tok = Tokenizer(cfg["height"], cfg["width"], cfg["max_len"])
-    model = WaypointMDM(
-        height=cfg["height"], width=cfg["width"], max_len=cfg["max_len"],
-        vocab_size=tok.vocab_size, mask_id=tok.mask_id, pad_id=tok.pad_id,
-        d_model=cfg["d_model"], n_layers=cfg["n_layers"], n_heads=cfg["n_heads"],
-    ).to(device)
-    model.load_state_dict(ck["state_dict"])
-    model.eval()
-    return model, tok
-
-
-def path_len(cells: List[Cell]) -> float:
-    if len(cells) < 2:
-        return 0.0
-    return sum(
-        np.hypot(cells[i][0] - cells[i - 1][0], cells[i][1] - cells[i - 1][1])
-        for i in range(1, len(cells))
-    )
-
-
-def validate_path(world: World, cells: List[Cell], start: Cell, goal: Cell) -> bool:
-    if len(cells) < 2:
-        return False
-    if cells[0] != start or cells[-1] != goal:
-        return False
-    if not world.is_free_path(cells):
-        return False
-    for i in range(1, len(cells)):
-        if not line_of_sight(world, cells[i - 1], cells[i]):
-            return False
-    return True
-
-
-def run_method(
-    world: World, start: Cell, goal: Cell, method: str, rng: random.Random,
-    model=None, tok=None, steps: int = 32, device=None,
-) -> Tuple[Optional[List[Cell]], float]:
-    """Run one planner. Returns (path_or_None, elapsed_seconds)."""
-    t0 = time.time()
-
-    if method == "astar":
-        path = astar(world, start, goal)
-    elif method == "rrt":
-        path = rrt_star(world, start, goal, max_nodes=3000, connect_radius=6, seed=rng.randrange(2**31))
-    elif method == "diffusion":
-        maps = torch.from_numpy(world.obstacles.astype(np.float32))[None, None].to(device)
-        st = torch.tensor([tok._cell_id(start)], dtype=torch.long, device=device)
-        gt = torch.tensor([tok._cell_id(goal)], dtype=torch.long, device=device)
-        with torch.no_grad():
-            out = sample_waypoints(model, maps, st, gt, tok, steps=steps, device=device)
-        path = tok.decode(out[0].cpu().numpy())
-    else:
-        raise ValueError(f"Unknown method: {method}")
-
-    elapsed = time.time() - t0
-    if path is not None and len(path) >= 2 and validate_path(world, path, start, goal):
-        return path, elapsed
-    return None, elapsed
-
-
 def print_table(results: Dict[str, Dict]):
-    """Print a clean comparison table to stdout."""
     methods = list(results.keys())
     col_w = max(16, max(len(m) for m in methods) + 2)
 
@@ -121,12 +54,9 @@ def print_table(results: Dict[str, Dict]):
     for label, key, fmt in rows:
         vals = []
         for m in methods:
-            r = results[m]
-            v = r.get(key)
+            v = results[m].get(key)
             if v is None:
                 vals.append(f"{'n/a':>{col_w}}")
-            elif isinstance(v, int):
-                vals.append(f"{fmt.format(v):>{col_w}}")
             else:
                 vals.append(f"{fmt.format(v):>{col_w}}")
         print(f"{label:<20}" + "".join(vals))
@@ -178,22 +108,12 @@ def main():
         paths_for_plot: Dict[str, Optional[List[Cell]]] = {}
 
         for method in methods_to_run:
-            if method == "diffusion":
-                path, elapsed = run_method(
-                    world, start, goal, method, rng,
-                    model=model, tok=tok, steps=args.steps, device=device,
-                )
-            else:
-                path, elapsed = run_method(world, start, goal, method, rng)
-
-            all_results[method].append({
-                "success": path is not None,
-                "path_len": path_len(path) if path else None,
-                "time_s": elapsed,
-                "collision_free": world.is_free_path(path) if path else False,
-            })
-
-            paths_for_plot[method] = path
+            res = run_planner(
+                world, start, goal, method, rng,
+                model=model, tok=tok, steps=args.steps, device=device,
+            )
+            all_results[method].append(res)
+            paths_for_plot[method] = res.get("path")
 
         if saved_figs < 6:
             visualize.plot_comparison(
@@ -202,23 +122,7 @@ def main():
             )
             saved_figs += 1
 
-    summary: Dict[str, Dict] = {}
-    for method in methods_to_run:
-        rows = all_results[method]
-        n = len(rows)
-        successes = [r for r in rows if r["success"]]
-        cf_count = sum(1 for r in rows if r["collision_free"])
-
-        summary[method] = {
-            "n_worlds": n,
-            "success_rate": round(len(successes) / n, 3) if n > 0 else None,
-            "mean_path_len": (
-                round(float(np.mean([r["path_len"] for r in successes])), 2)
-                if successes else None
-            ),
-            "mean_time_s": round(float(np.mean([r["time_s"] for r in rows])), 5),
-            "collision_free_rate": round(cf_count / n, 3) if n > 0 else None,
-        }
+    summary = {method: summarize_method(all_results[method]) for method in methods_to_run}
 
     print_table(summary)
 

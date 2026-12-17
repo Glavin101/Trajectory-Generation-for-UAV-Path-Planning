@@ -58,12 +58,12 @@ def plot_world(
         )
         handles[name] = line
 
-    start_h = ax.plot(
+    ax.plot(
         start[1] + 0.5, start[0] + 0.5, "s", color="#e66100", ms=9, zorder=4, label="start"
-    )[0]
-    goal_h = ax.plot(
+    )
+    ax.plot(
         goal[1] + 0.5, goal[0] + 0.5, "*", color="#0000cc", ms=14, zorder=4, label="goal"
-    )[0]
+    )
 
     ax.set_xlim(0, W)
     ax.set_ylim(H, 0)
@@ -84,8 +84,7 @@ def plot_comparison(
     fig, ax = plt.subplots(figsize=(6.5, 6.5))
     plot_world(world, start, goal, paths, ax)
     ax.set_title("Classical planners vs discrete diffusion")
-    handles = [h for h in ax.get_legend_handles_labels()]
-    if handles[0]:
+    if ax.get_legend_handles_labels()[0]:
         ax.legend(loc="upper right", fontsize=8, framealpha=0.9)
     fig.tight_layout()
     fig.savefig(out_path, dpi=100)

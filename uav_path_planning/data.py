@@ -65,18 +65,14 @@ def build_examples(cfg: Config, count: int) -> List[tuple]:
         if path is None or len(path) < 3:
             continue
         tokens = tok.encode(path)
-        # keep only examples short enough to fit the token budget meaningfully
-        if (tokens != tok.pad_id).sum() > cfg.max_len:
-            continue
         examples.append((world.obstacles.astype(np.float32), start, goal, tokens))
     return examples
 
 
 class PathDataset(Dataset):
     def __init__(self, cfg: Config, count: int):
-        self.cfg = cfg
         self.tok = Tokenizer(cfg.height, cfg.width, cfg.max_len)
-        # scale planner budget to the grid so small configs stay fast
+        # use a smaller planner budget for small datasets
         if count <= 1000 and cfg.rrt_max_nodes == 3000:
             cfg = replace(
                 cfg,

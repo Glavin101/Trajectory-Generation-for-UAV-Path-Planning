@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from uav_path_planning.environment import World, line_of_sight
+from uav_path_planning.environment import World
 from uav_path_planning.planners.rrt_star import rrt_star
 
 

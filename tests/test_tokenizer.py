@@ -40,9 +40,7 @@ class TestEncodeDecode:
     def test_roundtrip_simple(self, tok):
         path = [(0, 0), (1, 1), (2, 2)]
         tokens = tok.encode(path)
-        decoded = tok.decode(tokens)
-        assert decoded[0] == (0, 0)
-        assert decoded[-1] == (2, 2)
+        assert tok.decode(tokens) == path
 
     def test_start_goal_pinned(self, tok):
         path = [(3, 1), (4, 2)]
@@ -66,10 +64,7 @@ class TestEncodeDecode:
 
     def test_mask_dropped_on_decode(self, tok):
         tokens = np.array([tok._cell_id((0, 0)), tok.mask_id, tok._cell_id((4, 4))] + [tok.pad_id] * 7)
-        decoded = tok.decode(tokens)
-        assert (0, 0) in decoded
-        assert (4, 4) in decoded
-        assert len(decoded) == 2
+        assert tok.decode(tokens) == [(0, 0), (4, 4)]
 
     def test_encode_output_shape(self, tok):
         path = [(0, 0), (1, 1)]
@@ -78,11 +73,12 @@ class TestEncodeDecode:
         assert tokens.dtype == np.int64
 
     def test_truncation_when_too_long(self, tok):
-        """Interior waypoints beyond num_interior should be truncated."""
-        long_path = [(0, 0)] + [(i, i) for i in range(1, 20)] + [(4, 4)]
+        interior = [(i % 5, i % 5) for i in range(1, 20)]
+        long_path = [(0, 0)] + interior + [(4, 4)]
         tokens = tok.encode(long_path)
-        non_pad = (tokens != tok.pad_id).sum()
-        assert non_pad <= tok.max_len
+        expected = [(0, 0)] + interior[:tok.num_interior] + [(4, 4)]
+        assert tok.decode(tokens) == expected
+        assert len(tokens) == tok.max_len
 
     def test_two_cell_path(self, tok):
         """Start and goal only, no interior."""

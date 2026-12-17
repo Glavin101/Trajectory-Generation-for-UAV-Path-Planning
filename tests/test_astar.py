@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from uav_path_planning.environment import World, _neighbors
+from uav_path_planning.environment import World
 from uav_path_planning.planners.astar import astar
 
 

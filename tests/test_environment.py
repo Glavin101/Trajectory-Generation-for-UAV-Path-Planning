@@ -10,6 +10,7 @@ from uav_path_planning.environment import (
     generate_world,
     line_of_sight,
     pick_start_goal,
+    _is_connected,
     _neighbors,
 )
 
@@ -132,7 +133,7 @@ class TestGenerateWorld:
         world = generate_world(10, 10, 3, (1, 2), rng)
         assert world.height == 10
         assert world.width == 10
-        assert len(world.cells()) > 0
+        assert _is_connected(world)
 
     def test_border_is_free(self):
         rng = random.Random(7)
@@ -148,7 +149,7 @@ class TestGenerateWorld:
         rng = random.Random(123)
         for _ in range(5):
             world = generate_world(12, 12, 3, (1, 2), rng)
-            assert len(world.cells()) > 0
+            assert _is_connected(world)
 
 
 class TestPickStartGoal:

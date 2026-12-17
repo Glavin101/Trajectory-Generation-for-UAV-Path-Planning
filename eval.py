@@ -88,13 +88,6 @@ def validate_path(
     }
 
 
-def validate_all(world: World, cells: List[Cell], start: Cell, goal: Cell) -> bool:
-    """Path is valid iff collision-free, starts at start, reaches goal, and all
-    consecutive waypoints are line-of-sight traversable."""
-    checks = validate_path(world, cells, start, goal)
-    return all(checks.values())
-
-
 def run_planner(
     world: World, start: Cell, goal: Cell, method: str, rng: random.Random,
     model=None, tok=None, steps: int = 32, device=None,
@@ -110,8 +103,7 @@ def run_planner(
         maps = torch.from_numpy(world.obstacles.astype(np.float32))[None, None].to(device)
         st = torch.tensor([tok._cell_id(start)], dtype=torch.long, device=device)
         gt = torch.tensor([tok._cell_id(goal)], dtype=torch.long, device=device)
-        with torch.no_grad():
-            out = sample_waypoints(model, maps, st, gt, tok, steps=steps, device=device)
+        out = sample_waypoints(model, maps, st, gt, tok, steps=steps, device=device)
         path = tok.decode(out[0].cpu().numpy())
     else:
         raise ValueError(f"Unknown method: {method}")
@@ -143,16 +135,16 @@ def summarize_method(rows: List[Dict]) -> Dict:
     successes = [r for r in rows if r["success"]]
     collision_free_count = sum(1 for r in rows if r["collision_free"])
 
-    result: Dict = {"n_worlds": n}
-    result["success_rate"] = round(len(successes) / n, 3) if n > 0 else None
-    result["mean_path_len"] = (
-        round(float(np.mean([r["path_len"] for r in successes])), 2)
-        if successes else None
-    )
-    result["mean_time_s"] = round(float(np.mean([r["time_s"] for r in rows])), 5)
-    result["collision_free_rate"] = round(collision_free_count / n, 3)
-
-    return result
+    return {
+        "n_worlds": n,
+        "success_rate": round(len(successes) / n, 3),
+        "mean_path_len": (
+            round(float(np.mean([r["path_len"] for r in successes])), 2)
+            if successes else None
+        ),
+        "mean_time_s": round(float(np.mean([r["time_s"] for r in rows])), 5),
+        "collision_free_rate": round(collision_free_count / n, 3),
+    }
 
 
 def main():

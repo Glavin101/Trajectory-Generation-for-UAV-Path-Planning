@@ -17,6 +17,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import torch
 
+from config import EvalConfig
 from uav_path_planning.data import Config as DataConfig
 from uav_path_planning.diffusion import WaypointMDM, sample_waypoints
 from uav_path_planning.environment import World, generate_world, line_of_sight, pick_start_goal
@@ -28,12 +29,13 @@ Cell = Tuple[int, int]
 
 
 def parse_args():
+    cfg = EvalConfig()
     p = argparse.ArgumentParser()
-    p.add_argument("--model", default="runs/model.pt")
-    p.add_argument("--num-worlds", type=int, default=20)
-    p.add_argument("--steps", type=int, default=32)
-    p.add_argument("--seed", type=int, default=7)
-    p.add_argument("--out", default="runs/eval")
+    p.add_argument("--model", default=cfg.model)
+    p.add_argument("--num-worlds", type=int, default=cfg.num_worlds)
+    p.add_argument("--steps", type=int, default=cfg.steps)
+    p.add_argument("--seed", type=int, default=cfg.seed)
+    p.add_argument("--out", default=cfg.out)
     return p.parse_args()
 
 

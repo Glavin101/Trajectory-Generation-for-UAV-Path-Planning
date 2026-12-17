@@ -24,7 +24,7 @@ from uav_path_planning.diffusion import WaypointMDM
 from uav_path_planning.diffusion.loss import compute_loss
 from uav_path_planning.tokenizer import Tokenizer
 
-# small/fast config: small grid, small model, little data -> a few minutes on CPU
+# Small grid and model for CPU demos.
 _SMALL_DEFAULTS = {
     "epochs": 40,
     "batch_size": 32,
@@ -87,12 +87,16 @@ def parse_args():
 
 def main():
     args = parse_args()
+    cfg = TrainConfig()
     torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"[train] device={device}")
 
     dcfg = DataConfig(
-        height=args.height, width=args.width, max_len=args.max_len, seed=args.seed
+        height=args.height, width=args.width, max_len=args.max_len,
+        num_blobs=cfg.num_blobs, blob_radius=cfg.blob_radius,
+        min_start_goal_dist=cfg.min_start_goal_dist,
+        rrt_fraction=cfg.rrt_fraction, seed=args.seed,
     )
     tok = Tokenizer(args.height, args.width, args.max_len)
     dataset = PathDataset(dcfg, args.data_size)
@@ -103,6 +107,7 @@ def main():
         height=args.height, width=args.width, max_len=args.max_len,
         vocab_size=tok.vocab_size, mask_id=tok.mask_id, pad_id=tok.pad_id,
         d_model=args.d_model, n_layers=args.n_layers, n_heads=args.n_heads,
+        dim_feedforward=cfg.dim_feedforward, dropout=cfg.dropout,
     ).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.0)
 

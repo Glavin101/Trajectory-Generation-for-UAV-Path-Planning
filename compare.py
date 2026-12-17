@@ -14,6 +14,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import torch
 
+from config import EvalConfig
 from eval import load_model, run_planner, summarize_method
 from uav_path_planning.data import Config as DataConfig
 from uav_path_planning.environment import generate_world, pick_start_goal
@@ -23,12 +24,13 @@ Cell = Tuple[int, int]
 
 
 def parse_args():
+    cfg = EvalConfig()
     p = argparse.ArgumentParser(description="Compare A*, RRT*, and diffusion on the same worlds.")
-    p.add_argument("--model", default="runs/model.pt")
+    p.add_argument("--model", default=cfg.model)
     p.add_argument("--num-worlds", type=int, default=10)
-    p.add_argument("--steps", type=int, default=32)
+    p.add_argument("--steps", type=int, default=cfg.steps)
     p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--out", default="runs/eval")
+    p.add_argument("--out", default=cfg.out)
     return p.parse_args()
 
 

@@ -7,7 +7,7 @@ $PythonPath = ".venv\Scripts\python.exe"
 # 1. Create venv if it doesn't exist
 if (-not (Test-Path $PythonPath)) {
     Write-Host "[demo] Creating virtual environment..." -ForegroundColor Cyan
-    python3 -m venv .venv
+    python -m venv .venv
 } else {
     Write-Host "[demo] Virtual environment already exists." -ForegroundColor Green
 }

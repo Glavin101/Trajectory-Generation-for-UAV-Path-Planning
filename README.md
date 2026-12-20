@@ -1,155 +1,137 @@
 # Diffusion-Based Trajectory Generation for UAV Path Planning
 
-Discrete-diffusion waypoint generation for 2D grid-world UAV path planning, benchmarked against classical planners (A* and RRT*). A bidirectional transformer learns to denoise a fully masked waypoint sequence into a collision-free trajectory conditioned on the obstacle map, start cell, and goal cell.
+Discrete-diffusion waypoint generation for 2D grid-world UAV path planning, compared with A* and RRT*. A transformer denoises a masked waypoint sequence conditioned on the obstacle map, start cell, and goal cell.
 
 ## How It Works
 
-### Architecture Overview
+1. `uav_path_planning/environment.py` generates random occupancy grids with blob obstacles and picks start/goal cells.
+2. `uav_path_planning/planners/` solves each world with A* (8-connected optimal grid search) or RRT* (sampling-based planner with line-of-sight edges) to produce reference paths.
+3. `uav_path_planning/tokenizer.py` encodes paths as fixed-length token sequences (cell ids, plus MASK and PAD ids).
+4. `uav_path_planning/diffusion/` trains `WaypointMDM` with masked cross-entropy and samples by confidence-ranked unmasking. Conditioning uses per-cell obstacle features, a global map embedding, and a timestep embedding.
+
+## Repository Layout
 
 ```
-Environment (random grid worlds)
-  -> Classical Planners (A*, RRT*) produce reference trajectories
-    -> Tokenizer encodes paths as discrete token sequences
-      -> Discrete Diffusion Model (WaypointMDM) learns to generate them
-        -> Sampling: confidence-ranked unmasking produces new trajectories
-```
-
-1. **Environment** (`uav_path_planning/environment.py`): Generates random occupancy-grid worlds with clustered blob obstacles, picks start/goal pairs far enough apart, and provides connectivity checks.
-
-2. **Classical Planners** (`uav_path_planning/planners/`): A* (optimal shortest path on 8-connected grid) and RRT* (sampling-based near-optimal planner with line-of-sight edges). These solve training worlds to produce reference trajectories.
-
-3. **Tokenizer** (`uav_path_planning/tokenizer.py`): Maps each grid cell to a unique token id (row-major). Adds special MASK and PAD tokens. A trajectory becomes a fixed-length sequence: `[start_token, interior_1, ..., goal_token, PAD, ...]`.
-
-4. **Discrete Diffusion Model** (`uav_path_planning/diffusion/`): The core `WaypointMDM` is a bidirectional transformer denoiser that operates on token sequences in the style of MDM (Masked Diffusion Models) for language:
-   - **Training**: For each example, sample a continuous noise time `t ~ U(eps, 1)`. Independently mask each interior token with probability `t` (start/goal are pinned). Train the model to predict the original tokens at masked positions using cross-entropy loss. The model also receives the obstacle map and timestep as conditioning signals.
-   - **Sampling**: Start from a fully masked sequence (all interior positions = MASK). At each of `steps` iterations, compute logits, rank still-masked positions by prediction confidence, and unmask the top group. Repeat until all positions are revealed. This mirrors how MaskGIT/MDLM decode text token-by-token.
-   - **Conditioning**: Three signals injected into every token: per-cell obstacle features from a CNN encoder, a global map embedding, and a sinusoidal timestep embedding.
-
-### The MDM-Style Token-by-Token Paradigm
-
-The diffusion process treats waypoint generation as *discrete denoising*:
-
-| Phase | Description |
-|-------|-------------|
-| Forward (training) | Each token is independently replaced by MASK with probability `t`. At `t=0` the sequence is clean; at `t=1` it is fully masked. |
-| Reverse (sampling) | Start fully masked. Over `steps` iterations, progressively unmask the most confident positions until the full trajectory is revealed. |
-
-This is analogous to MDM/MDLM for text: instead of generating words left-to-right autoregressively, the model fills in a partially visible sequence by iterating from fully masked to fully unmasked, choosing which tokens to commit based on model confidence. The advantage for path planning is that start and goal are pinned as hard constraints, and interior waypoints are generated globally rather than sequentially.
-
-## Directory Layout
-
-```
-train.py                  # Training entry point
-eval.py                   # Evaluation: diffusion vs A* vs RRT*
-config.py                 # Central hyperparameter dataclass (TrainConfig, EvalConfig)
-requirements.txt          # Python dependencies
-run_demo.ps1              # One-shot demo: venv setup + fast train + eval
+train.py                  Training entry point
+eval.py                   Evaluation of diffusion vs A* vs RRT*
+compare.py                Table and plots for the same comparison
+config.py                 TrainConfig and EvalConfig defaults
+requirements.txt          Runtime dependencies
+requirements-dev.txt      Test dependencies
+run_demo.ps1              Windows demo: venv setup, training, evaluation
 uav_path_planning/
-  __init__.py
-  environment.py          # World class, generate_world(), pick_start_goal()
-  tokenizer.py            # Tokenizer: cell <-> token id mapping
-  data.py                 # PathDataset: procedural training data via A*/RRT*
-  visualize.py            # Matplotlib plotting utilities
+  environment.py          World, generate_world(), pick_start_goal()
+  tokenizer.py            Cell ids and MASK/PAD token encoding
+  data.py                 PathDataset and procedural training data
+  visualize.py            Matplotlib plotting helpers
   planners/
-    __init__.py
-    astar.py              # A* optimal grid planner (8-connected)
-    rrt_star.py           # RRT* sampling-based planner
+    astar.py              A* grid planner
+    rrt_star.py           RRT* grid planner
   diffusion/
-    __init__.py
-    model.py              # WaypointMDM: bidirectional transformer denoiser
-    loss.py               # compute_loss(): masked cross-entropy objective
-    schedule.py           # Noise schedule: sample_noise_time(), elbo_weight()
-    sampling.py           # sample_waypoints(): confidence-ranked unmasking
-runs/                     # Model checkpoints and eval output (gitignored)
+    model.py              WaypointMDM transformer denoiser
+    loss.py               compute_loss() masked cross-entropy
+    schedule.py           Noise schedule and ELBO weight
+    sampling.py           sample_waypoints() confidence-ranked unmasking
+tests/                    Pytest suite
+runs/                     Training checkpoints and evaluation output (gitignored)
 ```
 
 ## Installation
 
-Requires Python 3.10+ with PyTorch, NumPy, and Matplotlib.
+Requires Python 3.10+ with NumPy, PyTorch, and Matplotlib.
 
 ```bash
-# Create a virtual environment
+# Linux/macOS
 python3 -m venv .venv
-
-# Activate it
-# Linux/macOS:
 source .venv/bin/activate
-# Windows PowerShell:
+
+# Windows PowerShell
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
-# Install dependencies
 pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
-## Usage
-
-### Training
+## Training
 
 ```bash
 python train.py --epochs 30 --batch-size 64 --data-size 4000 --save runs/model.pt
 ```
 
-**Key arguments:**
+Defaults match `TrainConfig` in `config.py`; CLI flags override them. `--small` selects a smaller CPU-friendly grid, model, and dataset; explicit flags override its defaults.
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--epochs` | 30 | Number of training epochs |
+| `--small` | off | Use the small CPU config |
+| `--epochs` | 30 | Training epochs |
 | `--batch-size` | 64 | DataLoader batch size |
-| `--data-size` | 4000 | Number of procedural training examples |
+| `--data-size` | 4000 | Procedural training examples |
 | `--lr` | 3e-4 | AdamW learning rate |
 | `--height` / `--width` | 20 | Grid dimensions |
-| `--max-len` | 16 | Max waypoint sequence length (start + interior + goal) |
+| `--max-len` | 16 | Waypoint sequence length (start + interior + goal) |
 | `--d-model` | 128 | Transformer hidden dimension |
-| `--n-layers` | 4 | Number of transformer encoder layers |
-| `--n-heads` | 4 | Number of attention heads |
+| `--n-layers` | 4 | Transformer encoder layers |
+| `--n-heads` | 4 | Attention heads |
 | `--seed` | 0 | Random seed |
-| `--save` | runs/model.pt | Checkpoint output path |
+| `--save` | `runs/model.pt` | Checkpoint output path |
 | `--log-every` | 50 | Print metrics every N steps |
 
-**Fast CPU training (for quick demos):**
+`--d-model` must be even and divisible by `--n-heads`.
 
-```bash
-python train.py --epochs 3 --batch-size 32 --data-size 500 --d-model 64 --n-layers 2 --save runs/fast.pt
-```
-
-### Evaluation
+## Evaluation
 
 ```bash
 python eval.py --model runs/model.pt --num-worlds 20 --steps 32
 ```
 
-**Key arguments:**
-
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--model` | runs/model.pt | Path to saved checkpoint |
-| `--num-worlds` | 20 | Number of test worlds to evaluate |
-| `--steps` | 32 | Number of diffusion sampling steps |
+| `--model` | `runs/model.pt` | Saved checkpoint |
+| `--num-worlds` | 20 | Test worlds |
+| `--steps` | 32 | Diffusion sampling steps |
 | `--seed` | 7 | Random seed |
-| `--out` | runs/eval | Output directory for figures and metrics.json |
+| `--out` | `runs/eval` | Output directory for plots and `metrics.json` |
 
-Evaluation compares A*, RRT*, and the diffusion model on success rate (collision-free path reaching the goal), mean path length, and runtime. Side-by-side comparison plots are saved as PNGs in the output directory.
+`eval.py` compares A*, RRT*, and diffusion on the same worlds. A path succeeds only if it starts at the start cell, ends at the goal cell, stays on free cells, and every segment is line-of-sight clear. It saves up to 8 comparison plots (`world_*.png`) and `metrics.json`.
 
-### One-Shot Demo (Windows PowerShell)
+`compare.py` uses the same evaluation code, prints a comparison table, and saves `compare_metrics.json` and up to 6 plots (`compare_world_*.png`). Its defaults are 10 worlds and seed 42.
+
+## Demo (Windows PowerShell)
 
 ```powershell
 .\run_demo.ps1
 ```
 
-This script creates a venv if needed, installs dependencies, trains a small model quickly on CPU, and runs evaluation -- all in one command.
+The script creates `.venv` if needed with `python`, installs `requirements.txt`, trains `runs/fast.pt`, and evaluates it on 5 worlds with 16 steps into `runs/eval_fast`.
+
+## Testing
+
+```bash
+pytest tests/
+```
+
+The suite covers the environment, planners, tokenizer, and diffusion modules.
 
 ## Configuration
 
-All hyperparameters live in `config.py` as `TrainConfig` and `EvalConfig` dataclasses. CLI flags override config defaults when provided. Edit `config.py` to change baseline values without touching the training/eval scripts.
+`config.py` holds the baseline `TrainConfig` and `EvalConfig` dataclasses used by `train.py`, `eval.py`, and `compare.py`. CLI flags override the corresponding defaults.
 
 ```python
 from config import TrainConfig
 
-cfg = TrainConfig(epochs=50, d_model=256)  # programmatic override
+cfg = TrainConfig(epochs=50, d_model=256)
 ```
+
+## Limits
+
+- Paths are 2D grid-cell sequences. There is no continuous-space motion, vehicle dynamics, or flight safety check.
+- Diffusion sampling can return invalid paths; evaluation filters them using the start/goal, free-cell, and line-of-sight checks above.
+- No trained checkpoint is committed. `runs/` is gitignored, so evaluation skips diffusion when the checkpoint at `--model` is missing.
+- Reported metrics come from randomly generated worlds for one seed, not real maps or a multi-seed benchmark.
 
 ## References
 
-- **MDM**: Masked Diffusion Models -- Hoogeboom et al., 2021
-- **MDLM**: Masked Diffusion Language Models -- Lou et al., 2024
-- **MaskGIT**: Chang et al., 2022 (confidence-ranked unmasking)
+- MDM: Masked Diffusion Models, Hoogeboom et al., 2021
+- MDLM: Masked Diffusion Language Models, Lou et al., 2024
+- MaskGIT: Chang et al., 2022 (confidence-ranked unmasking)

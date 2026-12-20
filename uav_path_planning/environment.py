@@ -120,7 +120,7 @@ def generate_world(
         obstacles[:, 0] = False
         obstacles[:, -1] = False
         world = World(height, width, obstacles)
-        if world.cells().size < 0.4 * height * width:
+        if len(world.cells()) < 0.4 * height * width:
             continue
         # flood fill to reject disconnected worlds
         if _is_connected(world):

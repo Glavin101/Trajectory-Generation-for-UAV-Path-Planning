@@ -151,6 +151,11 @@ class TestGenerateWorld:
             world = generate_world(12, 12, 3, (1, 2), rng)
             assert _is_connected(world)
 
+    def test_free_cells_at_least_40_percent(self):
+        rng = random.Random(0)
+        world = generate_world(10, 10, 6, (2, 4), rng)
+        assert len(world.cells()) >= 0.4 * 10 * 10
+
 
 class TestPickStartGoal:
     def test_distance_met(self):

@@ -1,12 +1,12 @@
-"""Train the discrete diffusion waypoint generator (MDM-style).
+"""Train the discrete diffusion waypoint generator.
 
-Generates training data from random grid worlds solved by A*/RRT*, tokenizes
-the resulting paths, and trains a bidirectional transformer denoiser to
-recover masked waypoints conditioned on the obstacle map and endpoints.
+Builds training data from random grid worlds solved by A* or RRT*, encodes
+the paths as tokens, and trains a transformer denoiser to recover masked
+waypoints conditioned on the obstacle map and endpoints.
 
 Usage:
     python train.py [--epochs N] [--batch-size B] [--save runs/model.pt]
-    python train.py --help   # show all options with descriptions
+    python train.py --help
 """
 from __future__ import annotations
 
@@ -74,8 +74,7 @@ def parse_args():
                    help="Print training metrics every N steps")
     args = p.parse_args()
     if args.small:
-        # small/fast defaults so train+eval finishes in a few minutes on CPU;
-        # explicit CLI flags still win over these
+        # --small overrides fields not supplied explicitly
         for name in ("epochs", "batch_size", "data_size", "height", "width",
                      "max_len", "d_model", "n_layers", "n_heads"):
             if getattr(args, name) == getattr(cfg, name):

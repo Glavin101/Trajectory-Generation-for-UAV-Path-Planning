@@ -1,9 +1,7 @@
-"""Discrete tokenization of waypoints.
+"""Map grid paths to fixed-length token sequences.
 
-A trajectory is a fixed-length sequence of *tokens*. Each real grid cell is a
-token; plus a MASK token (used by the discrete diffusion process) and a PAD
-token (for variable-length trajectories). Start and goal are pinned at the
-first and last sequence positions and are always given as conditioning.
+Each cell is a token, with extra MASK and PAD ids. Start and goal occupy the
+first and last positions; unused slots are PAD.
 """
 from __future__ import annotations
 
@@ -26,7 +24,7 @@ class Tokenizer:
         self.start_pos = 0
         self.goal_pos = max_len - 1
         self.num_interior = max_len - 2
-        # cache cell -> (r, c) for obstacle-feature gathering
+        # cell id -> (row, col)
         self.cell_to_rc = np.stack(
             np.unravel_index(np.arange(self.num_cells), (height, width)), axis=1
         )

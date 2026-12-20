@@ -1,10 +1,8 @@
-"""Token-by-token generation from the masked diffusion model.
+"""Generate waypoint tokens by iterative confidence-ranked unmasking.
 
-Mirrors how masked diffusion language models decode text: start from a fully
-masked sequence, then at each discrete sampling step unmask the small set of
-positions the model is most confident about, pinning their predicted tokens.
-Repeating until nothing is masked yields the waypoint sequence, revealed one
-(confidence-ranked) group at a time.
+Start with a fully masked interior sequence, then at each step unmask the
+most confident positions and keep their predicted tokens. Repeat until all
+positions are revealed.
 """
 from __future__ import annotations
 

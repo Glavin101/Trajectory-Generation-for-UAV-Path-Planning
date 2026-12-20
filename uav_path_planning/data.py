@@ -1,8 +1,7 @@
-"""Training data: random worlds solved by the classical planners.
+"""Procedural training data: random worlds solved by A* or RRT*.
 
-Each example is a (world, start, goal) tuple with a reference trajectory
-produced by A* (optimal) or RRT* (diverse). The discrete diffusion model learns
-to imitate/regress these waypoint sequences conditioned on the map + endpoints.
+Each example contains the obstacle map, start, goal, and a reference path
+encoded as tokens. The diffusion model is trained on these paths.
 """
 from __future__ import annotations
 
@@ -29,7 +28,7 @@ class Config:
     num_blobs: int = 6
     blob_radius: tuple = (2, 4)
     min_start_goal_dist: int = 12
-    rrt_fraction: float = 0.4  # share of RRT* (diverse) examples
+    rrt_fraction: float = 0.4  # share of RRT* examples
     rrt_max_nodes: int = 3000
     seed: int = 0
 

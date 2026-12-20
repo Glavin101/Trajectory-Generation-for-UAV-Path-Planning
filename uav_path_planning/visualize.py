@@ -23,11 +23,10 @@ def plot_world(
     paths: Dict[str, Optional[List[Cell]]],
     ax=None,
 ):
-    """Draw a world with obstacles and any number of named paths.
+    """Draw a world with obstacles and named paths.
 
-    Each value in *paths* may be None (planner failed), an empty list, or a
-    list of cells.  Valid paths are drawn as solid lines; None/empty paths get
-    a dashed annotation so the viewer can see which methods succeeded.
+    A path is drawn as a solid line when it has at least two cells. Missing or
+    short paths are added to the legend as failed.
     """
     if ax is None:
         ax = plt.gca()
@@ -80,7 +79,7 @@ def plot_comparison(
     paths: Dict[str, Optional[List[Cell]]],
     out_path: str,
 ):
-    """Save a side-by-side comparison figure."""
+    """Save a comparison figure for several planners."""
     fig, ax = plt.subplots(figsize=(6.5, 6.5))
     plot_world(world, start, goal, paths, ax)
     ax.set_title("Classical planners vs discrete diffusion")

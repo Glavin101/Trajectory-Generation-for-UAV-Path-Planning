@@ -1,4 +1,4 @@
-"""RRT*: sampling-based grid planner (near-optimal, diverse)."""
+"""RRT*: sampling-based grid planner."""
 from __future__ import annotations
 
 import random
@@ -24,11 +24,10 @@ def rrt_star(
     seed: Optional[int] = None,
     timeout_s: float = 10.0,
 ) -> Optional[Path]:
-    """Sampling-based planner on the grid using line-of-sight edges.
+    """Sampling-based planner with line-of-sight edges.
 
-    Nodes are free cells; an edge exists when the straight segment between two
-    cells is fully free (Bresenham). RRT* rewires to keep the tree near-optimal
-    while remaining diverse.
+    Nodes are free cells; an edge connects two cells when the straight segment
+    between them is free. The planner rewires the tree to lower path costs.
     """
     if not world.is_free(*start) or not world.is_free(*goal):
         return None
@@ -51,7 +50,7 @@ def rrt_star(
         if not line_of_sight(world, nearest, sample):
             continue
         new = sample
-        if new in cost:
+        if new in cost:  # skip cells already in the tree
             continue
         neighbors = _radius_neighbors(world, nodes, new, connect_radius)
         best_parent = None

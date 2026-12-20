@@ -1,13 +1,9 @@
-"""Training loss: masked-diffusion denoising objective.
+"""Masked cross-entropy loss for discrete diffusion training.
 
-For a batch of token sequences we sample t ~ U(eps,1), independently mask each
-token with probability t (keeping pinned start/goal and PAD tokens untouched),
-and train the model to recover the original tokens at the masked positions.
-
-The objective is masked cross-entropy on masked positions (the stable
-MaskGIT / discrete-diffusion objective that underlies MDM text generation).
-The MDLM ELBO reweighting (1/t) is available via `use_elbo_weight=True` for a
-strictly loss-weighted variant, but the plain form trains more reliably.
+Each batch samples t uniformly in [eps, 1], masks interior tokens with
+probability t, and trains the model to recover the original tokens. PAD,
+start, and goal tokens are never masked. Setting `use_elbo_weight=True`
+applies the MDLM 1/t reweighting.
 """
 from __future__ import annotations
 
@@ -26,7 +22,7 @@ def compute_loss(model, tokens, maps, tokenizer, eps: float = 1e-3, use_elbo_wei
     # never mask pinned start/goal
     mask[:, tokenizer.start_pos] = False
     mask[:, tokenizer.goal_pos] = False
-    # never mask PAD tokens (they are not real tokens)
+    # PAD tokens are not real waypoints
     is_real = tokens != tokenizer.pad_id
     mask = mask & is_real
 

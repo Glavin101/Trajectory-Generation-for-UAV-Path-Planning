@@ -1,4 +1,4 @@
-# run_demo.ps1 -- One-shot demo: venv setup, fast training, and evaluation on CPU.
+# Set up a venv, train a small model, and run evaluation on CPU.
 # Usage: .\run_demo.ps1
 
 $ErrorActionPreference = "Stop"

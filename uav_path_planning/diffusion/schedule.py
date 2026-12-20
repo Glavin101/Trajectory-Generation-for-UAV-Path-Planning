@@ -1,8 +1,7 @@
-"""Discrete diffusion noise schedule (MDM / MDLM style).
+"""Masking schedule for discrete diffusion.
 
-Forward process: continuous time t in [0,1]. At time t each token is
-independently replaced by MASK with probability t (so it is original with
-probability 1 - t). t=0 is the clean sequence, t=1 is fully masked.
+At noise time t in [0, 1], each token is replaced by MASK with probability t.
+t = 0 leaves the sequence clean; t = 1 masks every token.
 """
 from __future__ import annotations
 
@@ -21,10 +20,8 @@ def mask_prob(t: torch.Tensor) -> torch.Tensor:
 
 
 def elbo_weight(t: torch.Tensor, eps: float = 1e-3) -> torch.Tensor:
-    """MDLM ELBO reweighting: 1 / (1 - \\bar\\alpha_t) with \\bar\\alpha_t = 1 - t.
+    """MDLM ELBO weight 1 / (1 - \\bar\\alpha_t), where \\bar\\alpha_t = 1 - t.
 
-    This gives weight 1/t, which concentrates learning on the earliest
-    denoising steps -- the same weighting used by masked diffusion language
-    models (MDLM, Lou et al. 2024).
+    With eps added to t, this is 1 / (t + eps). Lou et al., 2024.
     """
     return 1.0 / (t + eps)

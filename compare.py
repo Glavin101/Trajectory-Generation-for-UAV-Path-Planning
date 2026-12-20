@@ -1,5 +1,6 @@
-"""Convenience script: run all three methods on the same worlds, print a clean
-comparison table, and save side-by-side figures.
+"""Compare A*, RRT*, and diffusion on the same worlds.
+
+Prints a summary table and saves comparison plots and JSON metrics.
 
 Usage: python compare.py [--model runs/model.pt] [--num-worlds N] [--seed S]
 """

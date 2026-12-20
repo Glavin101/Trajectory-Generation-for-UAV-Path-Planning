@@ -1,7 +1,7 @@
-"""Evaluate the diffusion generator vs classical planners (A*, RRT*).
+"""Evaluate the diffusion generator against A* and RRT*.
 
-Metrics per method: success_rate, mean_path_len (over successes), mean_time_s,
-collision_free_rate. Produces side-by-side comparison plots and a JSON report.
+Reports success rate, mean path length over successes, mean time, and
+collision-free rate per method. Saves comparison plots and a JSON report.
 
 Usage: python eval.py [--model runs/model.pt] [--num-worlds N] [--seed S]
 """
@@ -65,8 +65,7 @@ def path_len(cells: List[Cell]) -> float:
 def validate_path(
     world: World, cells: List[Cell], start: Cell, goal: Cell
 ) -> Dict[str, bool]:
-    """Validate a path: collision-free, starts at start, ends at goal,
-    and every consecutive pair is line-of-sight traversable."""
+    """Check collision-free cells, endpoints, and line-of-sight segments."""
     if len(cells) < 2:
         return {"collision_free": False, "reaches_goal": False, "starts_at_start": False, "traversable": False}
 
@@ -92,7 +91,7 @@ def run_planner(
     world: World, start: Cell, goal: Cell, method: str, rng: random.Random,
     model=None, tok=None, steps: int = 32, device=None,
 ) -> Dict:
-    """Run one planner and return timing + validity results."""
+    """Run one planner and return its path, validity, and runtime."""
     t0 = time.time()
 
     if method == "astar":

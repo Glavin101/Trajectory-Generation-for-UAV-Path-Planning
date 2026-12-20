@@ -1,13 +1,8 @@
-"""Bidirectional transformer denoiser for discrete waypoint diffusion.
+"""Transformer denoiser for masked waypoint sequences.
 
-The model observes a (partially masked) sequence of waypoint tokens plus the
-obstacle map and the timestep t, and predicts logits over the vocabulary for
-every position -- i.e. it learns p(x_i | x_masked, map, start, goal, t).
-
-Conditioning is injected three ways:
-  * per-token obstacle feature at the cell each real token occupies (local),
-  * a global obstacle-map embedding added to every token (context),
-  * a timestep embedding added to every token (noise level).
+Given tokens, obstacle map, and noise time t, the model predicts logits for
+every sequence position. Obstacle features are added per token, plus a global
+map embedding and a timestep embedding to every token.
 """
 from __future__ import annotations
 
@@ -28,7 +23,7 @@ def _pos_emb(seq_len: int, d_model: int) -> torch.Tensor:
 
 
 class _ObstacleEncoder(nn.Module):
-    """Small CNN compressing the binary map into a [H, W, d] feature map."""
+    """CNN producing a [H, W, d] feature map from the binary obstacle map."""
 
     def __init__(self, d_model: int):
         super().__init__()

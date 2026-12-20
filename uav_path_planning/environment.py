@@ -1,9 +1,7 @@
-"""Grid-world environment for UAV path planning.
+"""Occupancy-grid environment for UAV path planning.
 
-A discrete occupancy grid: each cell is either free or an obstacle. Paths are
-sequences of free cells. Waypoints are tokenized as cell ids (row-major) so a
-trajectory is literally a sequence of discrete tokens -- the substrate for the
-discrete diffusion model.
+Each cell is free or blocked. Paths are sequences of free cells. Cell ids are
+row-major, so a trajectory can be encoded as a sequence of token ids.
 """
 from __future__ import annotations
 
@@ -77,7 +75,7 @@ def line_of_sight(world: World, a: Cell, b: Cell) -> bool:
 
 
 def _neighbors(world: World, r: int, c: int) -> List[Tuple[Cell, float]]:
-    """8-connected free neighbors with cost (Manhattan=1, diagonal=sqrt2)."""
+    """8-connected free neighbors with axis-aligned cost 1 and diagonal sqrt(2)."""
     out = []
     for dr in (-1, 0, 1):
         for dc in (-1, 0, 1):
@@ -103,7 +101,7 @@ def generate_world(
     rng: random.Random,
     max_tries: int = 50,
 ) -> World:
-    """Random world with clustered (blobby) obstacles that remains solvable."""
+    """Generate a connected world with clustered blob obstacles."""
     for _ in range(max_tries):
         obstacles = np.zeros((height, width), dtype=bool)
         for _b in range(num_blobs):
@@ -116,7 +114,7 @@ def generate_world(
                         r, c = cr + dr, cc + dc
                         if 0 <= r < height and 0 <= c < width:
                             obstacles[r, c] = True
-        # keep some guaranteed free margin around borders
+        # clear the border so the outer ring is free
         obstacles[0, :] = False
         obstacles[-1, :] = False
         obstacles[:, 0] = False
@@ -124,13 +122,14 @@ def generate_world(
         world = World(height, width, obstacles)
         if world.cells().size < 0.4 * height * width:
             continue
-        # cheap connectivity sanity check via flood fill
+        # flood fill to reject disconnected worlds
         if _is_connected(world):
             return world
     raise RuntimeError("Could not generate a connected world")
 
 
 def _is_connected(world: World) -> bool:
+    """True if every free cell is reachable from the first free cell."""
     free = world.cells()
     if len(free) == 0:
         return False
@@ -149,7 +148,7 @@ def _is_connected(world: World) -> bool:
 def pick_start_goal(
     world: World, rng: random.Random, min_dist: float
 ) -> Tuple[Cell, Cell]:
-    """Pick a start/goal pair a minimum distance apart."""
+    """Pick a start/goal pair at least `min_dist` apart (Manhattan distance)."""
     for _ in range(200):
         s = world.random_free_cell(rng)
         g = world.random_free_cell(rng)

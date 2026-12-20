@@ -35,6 +35,7 @@ _SMALL_DEFAULTS = {
     "d_model": 48,
     "n_layers": 2,
     "n_heads": 3,
+    "save": "runs/small_model.pt",
 }
 
 
@@ -46,41 +47,39 @@ def parse_args():
     )
     p.add_argument("--small", action="store_true",
                    help="fast CPU-friendly config: small grid, small model, less data")
-    p.add_argument("--epochs", type=int, default=cfg.epochs,
-                   help="Number of training epochs")
-    p.add_argument("--batch-size", type=int, default=cfg.batch_size,
-                   help="DataLoader batch size")
-    p.add_argument("--data-size", type=int, default=cfg.data_size,
-                   help="Number of procedural training examples to generate")
-    p.add_argument("--lr", type=float, default=cfg.lr,
-                   help="AdamW learning rate")
-    p.add_argument("--height", type=int, default=cfg.height,
-                   help="Grid height (rows)")
-    p.add_argument("--width", type=int, default=cfg.width,
-                   help="Grid width (columns)")
-    p.add_argument("--max-len", type=int, default=cfg.max_len,
-                   help="Max waypoint sequence length (start + interior + goal)")
-    p.add_argument("--d-model", type=int, default=cfg.d_model,
-                   help="Transformer hidden dimension")
-    p.add_argument("--n-layers", type=int, default=cfg.n_layers,
-                   help="Number of transformer encoder layers")
-    p.add_argument("--n-heads", type=int, default=cfg.n_heads,
-                   help="Number of attention heads")
-    p.add_argument("--seed", type=int, default=cfg.seed,
-                   help="Random seed for reproducibility")
-    p.add_argument("--save", type=str, default=cfg.save,
-                   help="Path to save the model checkpoint")
-    p.add_argument("--log-every", type=int, default=cfg.log_every,
-                   help="Print training metrics every N steps")
+    p.add_argument("--epochs", type=int, default=argparse.SUPPRESS,
+                   help=f"Number of training epochs (default: {cfg.epochs})")
+    p.add_argument("--batch-size", type=int, default=argparse.SUPPRESS,
+                   help=f"DataLoader batch size (default: {cfg.batch_size})")
+    p.add_argument("--data-size", type=int, default=argparse.SUPPRESS,
+                   help=f"Number of procedural training examples to generate (default: {cfg.data_size})")
+    p.add_argument("--lr", type=float, default=argparse.SUPPRESS,
+                   help=f"AdamW learning rate (default: {cfg.lr})")
+    p.add_argument("--height", type=int, default=argparse.SUPPRESS,
+                   help=f"Grid height (rows) (default: {cfg.height})")
+    p.add_argument("--width", type=int, default=argparse.SUPPRESS,
+                   help=f"Grid width (columns) (default: {cfg.width})")
+    p.add_argument("--max-len", type=int, default=argparse.SUPPRESS,
+                   help=f"Max waypoint sequence length (start + interior + goal) (default: {cfg.max_len})")
+    p.add_argument("--d-model", type=int, default=argparse.SUPPRESS,
+                   help=f"Transformer hidden dimension (default: {cfg.d_model})")
+    p.add_argument("--n-layers", type=int, default=argparse.SUPPRESS,
+                   help=f"Number of transformer encoder layers (default: {cfg.n_layers})")
+    p.add_argument("--n-heads", type=int, default=argparse.SUPPRESS,
+                   help=f"Number of attention heads (default: {cfg.n_heads})")
+    p.add_argument("--seed", type=int, default=argparse.SUPPRESS,
+                   help=f"Random seed for reproducibility (default: {cfg.seed})")
+    p.add_argument("--save", type=str, default=argparse.SUPPRESS,
+                   help=f"Path to save the model checkpoint (default: {cfg.save})")
+    p.add_argument("--log-every", type=int, default=argparse.SUPPRESS,
+                   help=f"Print training metrics every N steps (default: {cfg.log_every})")
     args = p.parse_args()
-    if args.small:
-        # --small overrides fields not supplied explicitly
-        for name in ("epochs", "batch_size", "data_size", "height", "width",
-                     "max_len", "d_model", "n_layers", "n_heads"):
-            if getattr(args, name) == getattr(cfg, name):
-                setattr(args, name, _SMALL_DEFAULTS[name])
-        if args.save == cfg.save:
-            args.save = "runs/small_model.pt"
+    for name in ("epochs", "batch_size", "data_size", "lr", "height", "width",
+                 "max_len", "d_model", "n_layers", "n_heads", "seed", "save",
+                 "log_every"):
+        if not hasattr(args, name):
+            setattr(args, name, _SMALL_DEFAULTS.get(name, getattr(cfg, name))
+                    if args.small else getattr(cfg, name))
     return args
 
 

@@ -98,18 +98,22 @@ class TestLoss:
         tokens = torch.full((2, MAX_LEN), tokenizer.pad_id, dtype=torch.long)
         tokens[:, 0] = tokenizer._cell_id((0, 0))
         tokens[:, -1] = tokenizer._cell_id((H - 1, W - 1))
+        tokens[:, 1:-1] = tokenizer._cell_id((1, 1))
         loss, info = compute_loss(model_train, tokens, sample_map.expand(2, -1, -1, -1), tokenizer)
         assert torch.isfinite(loss)
+        assert loss.item() > 0
         assert "loss" in info
 
     def test_loss_decreases(self, model_train, tokenizer, sample_map):
-        """After a few gradient steps the loss should decrease."""
+        """Loss should decrease after a few gradient steps on a fixed batch."""
         tokens = torch.full((4, MAX_LEN), tokenizer.pad_id, dtype=torch.long)
         for i in range(4):
             tokens[i, 0] = tokenizer._cell_id((i % H, 0))
             tokens[i, -1] = tokenizer._cell_id(((i + 5) % H, W - 1))
+            tokens[i, 1:-1] = tokenizer._cell_id((1, 1))
         maps = sample_map.expand(4, -1, -1, -1)
 
+        torch.manual_seed(0)
         loss_before, _ = compute_loss(model_train, tokens, maps, tokenizer)
 
         optimizer = torch.optim.Adam(model_train.parameters(), lr=1e-3)
@@ -119,18 +123,21 @@ class TestLoss:
             loss.backward()
             optimizer.step()
 
+        torch.manual_seed(0)
         loss_after, _ = compute_loss(model_train, tokens, maps, tokenizer)
-        assert loss_after.item() < loss_before.item() + 0.5
+        assert loss_after.item() < loss_before.item()
 
     def test_loss_with_elbo_weight(self, model_train, tokenizer, sample_map):
         tokens = torch.full((2, MAX_LEN), tokenizer.pad_id, dtype=torch.long)
         tokens[:, 0] = tokenizer._cell_id((0, 0))
         tokens[:, -1] = tokenizer._cell_id((H - 1, W - 1))
+        tokens[:, 1:-1] = tokenizer._cell_id((1, 1))
         loss, info = compute_loss(
             model_train, tokens, sample_map.expand(2, -1, -1, -1), tokenizer,
             use_elbo_weight=True,
         )
         assert torch.isfinite(loss)
+        assert loss.item() > 0
 
 
 class TestSampling:
